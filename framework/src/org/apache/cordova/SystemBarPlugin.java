@@ -202,19 +202,7 @@ public class SystemBarPlugin extends CordovaPlugin {
         } else {
             isBackgroundColorLight = isColorLight(bgColor);
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            WindowInsetsController controller = window.getInsetsController();
-            if (controller != null) {
-                int appearance = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS;
-                if (isBackgroundColorLight) {
-                    controller.setSystemBarsAppearance(0, appearance);
-                } else {
-                    controller.setSystemBarsAppearance(appearance, appearance);
-                }
-            }
-        }
-        WindowInsetsControllerCompat controllerCompat = WindowCompat.getInsetsController(window, window.getDecorView());
-        controllerCompat.setAppearanceLightNavigationBars(isBackgroundColorLight);
+        setAppearanceLightNavigationBars(window, isBackgroundColorLight);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             window.setNavigationBarColor(bgColor);
@@ -245,8 +233,61 @@ public class SystemBarPlugin extends CordovaPlugin {
         } else {
             isStatusBarBackgroundColorLight = isColorLight(bgColor);
         }
-        WindowInsetsControllerCompat controllerCompat = WindowCompat.getInsetsController(window, window.getDecorView());
-        controllerCompat.setAppearanceLightStatusBars(isStatusBarBackgroundColorLight);
+        setAppearanceLightStatusBars(window, isStatusBarBackgroundColorLight);
+    }
+
+    /**
+     * Sets whether the status bar draws dark icons (light appearance) or light icons.
+     *
+     * @param window Window
+     * @param isLight true when the status bar background is light
+     * @see #setAppearanceLight(Window, int, boolean)
+     */
+    private static void setAppearanceLightStatusBars(Window window, boolean isLight) {
+        if (!setAppearanceLight(window, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS, isLight)) {
+            WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightStatusBars(isLight);
+        }
+    }
+
+    /**
+     * Sets whether the navigation bar draws dark icons (light appearance) or light icons.
+     *
+     * @param window Window
+     * @param isLight true when the navigation bar background is light
+     * @see #setAppearanceLight(Window, int, boolean)
+     */
+    private static void setAppearanceLightNavigationBars(Window window, boolean isLight) {
+        if (!setAppearanceLight(window, WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS, isLight)) {
+            WindowCompat.getInsetsController(window, window.getDecorView()).setAppearanceLightNavigationBars(isLight);
+        }
+    }
+
+    /**
+     * On SDK 30+, sets a system bar appearance flag through the platform WindowInsetsController.
+     * <p>
+     * WindowInsetsControllerCompat can not be relied on for this on SDK 30-34: since androidx.core
+     * 1.18.0 it only toggles the deprecated system UI visibility flags there, which the platform
+     * ignores once the window's appearance has been set through WindowInsetsController.
+     * From SDK 35 on, WindowInsetsControllerCompat makes this same call.
+     * </p>
+     *
+     * @param window Window
+     * @param appearance WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or APPEARANCE_LIGHT_NAVIGATION_BARS
+     * @param isLight whether to set or clear the flag
+     * @return false when the platform controller is not available and the caller must fall back
+     */
+    private static boolean setAppearanceLight(Window window, int appearance, boolean isLight) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return false;
+        }
+
+        WindowInsetsController controller = window.getInsetsController();
+        if (controller == null) {
+            return false;
+        }
+
+        controller.setSystemBarsAppearance(isLight ? appearance : 0, appearance);
+        return true;
     }
 
     /**
