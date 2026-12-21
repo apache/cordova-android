@@ -30,6 +30,69 @@
     npm install
     ```
 
+## Migrating plugins from Gradle 8 to 9
+
+Cordova now generates projects with Gradle 9.7.1 and Android Gradle Plugin
+(AGP) 9.5.3. The previous defaults were Gradle 8.14.2 and AGP 8.10.1.
+Check Gradle files referenced by plugin.xml, build-extras.gradle and any
+custom settings scripts. Make changes in the plugin or app sources so they
+survive platform regeneration.
+
+### Gradle changes
+
+| Gradle 8 | Gradle 9 | Action for plugin authors |
+| --- | --- | --- |
+| The daemon could run on older JDKs. | The daemon requires JDK 17 or newer. | Use JDK 17 to build Cordova. The app's Java source and target compatibility remain at 11. |
+| Groovy 3 still provided legacy XML classes. | Groovy 4 removes the legacy packages. | Import `groovy.xml.XmlParser` and `groovy.xml.XmlSlurper` explicitly. These imports also work on Gradle 8.14.2. |
+| `jcenter()` was deprecated. | The repository method is gone. | Use `mavenCentral()` and verify all artifacts are available there. Keep `google()` for Android dependencies. |
+| Missing subproject directories could go unnoticed. | Included project directories must exist and be writable. | Check paths and symlinks for plugin libraries before including them in settings.gradle. |
+| `Project.exec` and `Project.javaexec` were deprecated. | Both methods are removed. | Register an `Exec` or `JavaExec` task, or inject `ExecOperations` in a custom task. |
+
+See the [Gradle 9 migration guide](https://docs.gradle.org/current/userguide/upgrading_major_version_9.html)
+for other removed APIs and changes in Groovy closure resolution.
+
+### Android Gradle Plugin changes
+
+AGP 9.5 requires at least Gradle 9.6.0. Upgrade the two versions together.
+Cordova sets the following compatibility options when the project has no
+explicit value. Both options are scheduled for removal in AGP 10.
+
+| Cordova setting | What it preserves | Migration |
+| --- | --- | --- |
+| `android.newDsl=false` | Legacy variant access such as `android.applicationVariants` | Use `androidComponents.onVariants` and the public variant APIs. |
+| `android.builtInKotlin=false` | Cordova's optional external `kotlin-android` plugin | Before enabling built-in Kotlin, remove the external Android Kotlin plugin and migrate compiler settings. |
+
+AGP 9 also rejects `getDefaultProguardFile('proguard-android.txt')`.
+Use `getDefaultProguardFile('proguard-android-optimize.txt')` and test a
+minified release on a device. Check keep rules for classes loaded by name.
+
+See the [AGP 9 migration notes](https://developer.android.com/build/releases/agp-9-0-0-release-notes)
+and [AGP 9.5 compatibility table](https://developer.android.com/build/releases/agp-9-5-0-release-notes).
+
+### Verify a plugin with both toolchains
+
+Run `cordova build android` before importing `platforms/android` into Android Studio.
+Cordova generates the wrapper and writes the selected JDK major version to
+`gradle/gradle-daemon-jvm.properties` in the Android project. Rebuild after
+changing JDKs. Cordova preserves custom daemon criteria and skips generation
+when the project or user Gradle properties set `org.gradle.java.home`.
+
+To reproduce the previous build, set both preferences in the app's config.xml.
+
+```xml
+<preference name="GradleVersion" value="8.14.2" />
+<preference name="AndroidGradlePluginVersion" value="8.10.1" />
+```
+
+Run the following commands with the previous versions, then remove both
+preferences and repeat. Check plugin warnings on Gradle 8 before switching.
+Exercise plugin calls on a device with both builds.
+
+```sh
+cordova build android -- --gradleArg=--warning-mode=all
+cordova build android --release
+```
+
 ## Using a Cloned Repo as a Shared Framework
 
 By default, when you add a platform to a Cordova project, the platform files are copied directly into your Android project. However, during development, it can be easier to use a shared framework instead.

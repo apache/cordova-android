@@ -47,6 +47,45 @@ describe('ProjectBuilder', () => {
         });
     });
 
+    describe('configureDaemonJvm', () => {
+        let file;
+        let checkJava;
+
+        beforeEach(() => {
+            const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'cordova-jvm-'));
+            builder = new ProjectBuilder(root);
+            fs.mkdirSync(path.join(root, 'gradle'));
+            file = path.join(root, 'gradle', 'gradle-daemon-jvm.properties');
+            checkJava = jasmine.createSpy().and.resolveTo({ major: 17 });
+            ProjectBuilder.__set__('check_reqs', { check_java: checkJava });
+            ProjectBuilder.__set__('process', { env: { GRADLE_USER_HOME: root } });
+        });
+
+        afterEach(() => fs.rmSync(builder.root, { recursive: true, force: true }));
+
+        it('tracks changes to the selected JDK major version', async () => {
+            await builder.configureDaemonJvm();
+            expect(fs.readFileSync(file, 'utf8')).toContain('toolchainVersion=17');
+            checkJava.and.resolveTo({ major: 21 });
+            await builder.configureDaemonJvm();
+            expect(fs.readFileSync(file, 'utf8')).toContain('toolchainVersion=21');
+        });
+
+        it('preserves custom criteria', async () => {
+            const custom = 'toolchainVersion=21\ntoolchainVendor=ADOPTIUM\n';
+            fs.writeFileSync(file, custom);
+            await builder.configureDaemonJvm();
+            expect(fs.readFileSync(file, 'utf8')).toBe(custom);
+        });
+
+        it('defers to an explicit Gradle Java home', async () => {
+            await builder.configureDaemonJvm();
+            fs.writeFileSync(path.join(builder.root, 'gradle.properties'), 'org.gradle.java.home=/jdk');
+            await builder.configureDaemonJvm();
+            expect(fs.existsSync(file)).toBeFalse();
+        });
+    });
+
     describe('getArgs', () => {
         beforeEach(() => {
             spyOn(fs, 'existsSync').and.returnValue(true);
