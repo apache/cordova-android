@@ -32,37 +32,39 @@
 
 ## Migrating plugins from Gradle 8 to 9
 
-Cordova now generates projects with Gradle 9.7.1 and Android Gradle Plugin
-(AGP) 9.5.3. The previous defaults were Gradle 8.14.2 and AGP 8.10.1.
-Check Gradle files referenced by plugin.xml, build-extras.gradle and any
+Check the [Cordova build defaults](framework/cdv-gradle-config-defaults.json)
+for the Gradle, Android Gradle Plugin (AGP), Kotlin and Java settings of the
+release you are targeting. After `cordova prepare android`, inspect
+`platforms/android/cdv-gradle-config.json` for the values including app overrides.
+
+Review Gradle scripts referenced by `plugin.xml`, `build-extras.gradle` and
 custom settings scripts. Make changes in the plugin or app sources so they
 survive platform regeneration.
 
 ### Gradle changes
 
-| Gradle 8 | Gradle 9 | Action for plugin authors |
-| --- | --- | --- |
-| The daemon could run on older JDKs. | The daemon requires JDK 17 or newer. | Use JDK 17 to build Cordova. The app's Java source and target compatibility remain at 11. |
-| Groovy 3 still provided legacy XML classes. | Groovy 4 removes the legacy packages. | Import `groovy.xml.XmlParser` and `groovy.xml.XmlSlurper` explicitly. These imports also work on Gradle 8.14.2. |
-| `jcenter()` was deprecated. | The repository method is gone. | Use `mavenCentral()` and verify all artifacts are available there. Keep `google()` for Android dependencies. |
-| Missing subproject directories could go unnoticed. | Included project directories must exist and be writable. | Check paths and symlinks for plugin libraries before including them in settings.gradle. |
-| `Project.exec` and `Project.javaexec` were deprecated. | Both methods are removed. | Register an `Exec` or `JavaExec` task, or inject `ExecOperations` in a custom task. |
+| What to check | Migration |
+| --- | --- |
+| Gradle daemon JDK | Choose a JDK supported by both Gradle and AGP. The daemon JDK and the app's Java compilation target are separate settings. |
+| Legacy Groovy XML imports | Import `groovy.xml.XmlParser` and `groovy.xml.XmlSlurper` explicitly. |
+| `jcenter()` | Use `mavenCentral()` and verify that all artifacts are available there. Keep `google()` for Android dependencies. |
+| Included projects | Check that plugin library directories exist, are writable and have valid paths in `settings.gradle`. |
+| `Project.exec` and `Project.javaexec` | Register an `Exec` or `JavaExec` task, or inject `ExecOperations` in a custom task. |
 
-See the [Gradle 9 migration guide](https://docs.gradle.org/current/userguide/upgrading_major_version_9.html)
+See the [Gradle migration guide](https://docs.gradle.org/current/userguide/upgrading_major_version_9.html)
 for other removed APIs and changes in Groovy closure resolution.
 
 ### Android Gradle Plugin changes
 
-AGP 9.5 requires at least Gradle 9.6.0. Upgrade the two versions together.
 Regenerate the Android platform after updating Cordova so the app receives
-the new Gradle scripts. Review any custom settings carried over from older
-builds. Cordova no longer writes these three compatibility flags.
+the new Gradle scripts. Review any compatibility flags carried over from
+older builds.
 
-| Previous setting | New default | Migration |
-| --- | --- | --- |
-| `android.enableJetifier=true` | AndroidX without Jetifier | Replace legacy Support Library dependencies with AndroidX artifacts. Check transitive dependencies too. |
-| `android.newDsl=false` | Public Android DSL | Migrate legacy variant callbacks and use the public variant APIs. |
-| `android.builtInKotlin=false` | AGP compiles Kotlin | Remove explicit applications of `kotlin-android` and migrate compiler settings to `kotlin.compilerOptions`. |
+| Previous setting | Migration |
+| --- | --- |
+| `android.enableJetifier=true` | Replace legacy Support Library dependencies with AndroidX artifacts. Check transitive dependencies too. |
+| `android.newDsl=false` | Migrate legacy variant callbacks to the public Android Components API. |
+| `android.builtInKotlin=false` | Remove explicit applications of `kotlin-android` and migrate compiler settings to `kotlin.compilerOptions`. |
 
 For example, replace `android.applicationVariants.all` with the following
 callback. The public variant objects expose different properties, so review
@@ -74,25 +76,20 @@ androidComponents.onVariants(androidComponents.selector().all()) { variant ->
 }
 ```
 
-Cordova requests Kotlin 2.4.21 by default. `GradlePluginKotlinVersion` still
-selects the requested version subject to AGP dependency constraints. With
-built-in Kotlin, sources in `src/main/java` and `src/main/kotlin` compile
-automatically. Neither value of `GradlePluginKotlinEnabled` applies a second
-Kotlin plugin or disables built-in Kotlin. With AGP 8, set this preference to
-`true` for Kotlin plugins. Keep `AndroidKotlinJVMTarget` aligned with
+With built-in Kotlin, sources in `src/main/java` and `src/main/kotlin` compile
+automatically. `GradlePluginKotlinEnabled` only controls the external Kotlin
+plugin. Set it to `true` when testing Kotlin sources on AGP 8.
+`GradlePluginKotlinVersion` requests a version subject to AGP dependency
+constraints. Keep `AndroidKotlinJVMTarget` aligned with
 `AndroidJavaTargetCompatibility` or omit it to inherit the Java target.
 
-See the [built-in Kotlin migration guide](https://developer.android.com/build/migrate-to-built-in-kotlin)
-and [AndroidX migration guide](https://developer.android.com/jetpack/androidx/migrate).
-The three legacy switches are temporary workarounds in AGP 9 and are
-scheduled for removal in AGP 10.
-
-AGP 9 also rejects `getDefaultProguardFile('proguard-android.txt')`.
+AGP 9 rejects `getDefaultProguardFile('proguard-android.txt')`.
 Use `getDefaultProguardFile('proguard-android-optimize.txt')` and test a
 minified release on a device. Check keep rules for classes loaded by name.
 
-See the [AGP 9 migration notes](https://developer.android.com/build/releases/agp-9-0-0-release-notes)
-and [AGP 9.5 compatibility table](https://developer.android.com/build/releases/agp-9-5-0-release-notes).
+See the [AGP migration notes](https://developer.android.com/build/releases/agp-9-0-0-release-notes),
+[built-in Kotlin migration guide](https://developer.android.com/build/migrate-to-built-in-kotlin)
+and [AndroidX migration guide](https://developer.android.com/jetpack/androidx/migrate).
 
 ### Verify a plugin with both toolchains
 
@@ -102,16 +99,14 @@ Cordova generates the wrapper and writes the selected JDK major version to
 changing JDKs. Cordova preserves custom daemon criteria and skips generation
 when the project or user Gradle properties set `org.gradle.java.home`.
 
-To reproduce the previous build, set both preferences in the app's config.xml.
+To compare with an earlier toolchain, open the build defaults at the
+corresponding `cordova-android` release tag. In the test app's `config.xml`,
+set `GradleVersion` to that release's `GRADLE_VERSION` and
+`AndroidGradlePluginVersion` to its `AGP_VERSION`. Use the pair together.
 
-```xml
-<preference name="GradleVersion" value="8.14.2" />
-<preference name="AndroidGradlePluginVersion" value="8.10.1" />
-```
-
-Run the following commands with the previous versions, then remove both
-preferences and repeat. Check plugin warnings on Gradle 8 before switching.
-Exercise plugin calls on a device with both builds.
+Run the following commands with the overrides, then remove both preferences
+and repeat. Compare the warnings and exercise plugin calls on a device with
+both builds.
 
 ```sh
 cordova build android -- --gradleArg=--warning-mode=all
