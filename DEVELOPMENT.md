@@ -54,13 +54,38 @@ for other removed APIs and changes in Groovy closure resolution.
 ### Android Gradle Plugin changes
 
 AGP 9.5 requires at least Gradle 9.6.0. Upgrade the two versions together.
-Cordova sets the following compatibility options when the project has no
-explicit value. Both options are scheduled for removal in AGP 10.
+Regenerate the Android platform after updating Cordova so the app receives
+the new Gradle scripts. Review any custom settings carried over from older
+builds. Cordova no longer writes these three compatibility flags.
 
-| Cordova setting | What it preserves | Migration |
+| Previous setting | New default | Migration |
 | --- | --- | --- |
-| `android.newDsl=false` | Legacy variant access such as `android.applicationVariants` | Use `androidComponents.onVariants` and the public variant APIs. |
-| `android.builtInKotlin=false` | Cordova's optional external `kotlin-android` plugin | Before enabling built-in Kotlin, remove the external Android Kotlin plugin and migrate compiler settings. |
+| `android.enableJetifier=true` | AndroidX without Jetifier | Replace legacy Support Library dependencies with AndroidX artifacts. Check transitive dependencies too. |
+| `android.newDsl=false` | Public Android DSL | Migrate legacy variant callbacks and use the public variant APIs. |
+| `android.builtInKotlin=false` | AGP compiles Kotlin | Remove explicit applications of `kotlin-android` and migrate compiler settings to `kotlin.compilerOptions`. |
+
+For example, replace `android.applicationVariants.all` with the following
+callback. The public variant objects expose different properties, so review
+the callback body as well.
+
+```groovy
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    println variant.name
+}
+```
+
+Cordova requests Kotlin 2.4.21 by default. `GradlePluginKotlinVersion` still
+selects the requested version subject to AGP dependency constraints. With
+built-in Kotlin, sources in `src/main/java` and `src/main/kotlin` compile
+automatically. Neither value of `GradlePluginKotlinEnabled` applies a second
+Kotlin plugin or disables built-in Kotlin. With AGP 8, set this preference to
+`true` for Kotlin plugins. Keep `AndroidKotlinJVMTarget` aligned with
+`AndroidJavaTargetCompatibility` or omit it to inherit the Java target.
+
+See the [built-in Kotlin migration guide](https://developer.android.com/build/migrate-to-built-in-kotlin)
+and [AndroidX migration guide](https://developer.android.com/jetpack/androidx/migrate).
+The three legacy switches are temporary workarounds in AGP 9 and are
+scheduled for removal in AGP 10.
 
 AGP 9 also rejects `getDefaultProguardFile('proguard-android.txt')`.
 Use `getDefaultProguardFile('proguard-android-optimize.txt')` and test a

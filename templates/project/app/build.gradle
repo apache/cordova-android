@@ -19,7 +19,7 @@
 
 apply plugin: 'com.android.application'
 
-if (cordovaConfig.IS_GRADLE_PLUGIN_KOTLIN_ENABLED) {
+if (!privateHelpers.builtInKotlin && cordovaConfig.IS_GRADLE_PLUGIN_KOTLIN_ENABLED) {
     apply plugin: 'kotlin-android'
 
     if(!cdvHelpers.isVersionGreaterThanEqual(cordovaConfig.KOTLIN_VERSION, '1.8.0')) {
@@ -43,10 +43,6 @@ buildscript {
 
     dependencies {
         classpath "com.android.tools.build:gradle:${cordovaConfig.AGP_VERSION}"
-
-        if (cordovaConfig.IS_GRADLE_PLUGIN_KOTLIN_ENABLED) {
-            classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:${cordovaConfig.KOTLIN_VERSION}"
-        }
 
         if(cordovaConfig.IS_GRADLE_PLUGIN_GOOGLE_SERVICES_ENABLED) {
             // Checks if the kotlin version format is valid.
@@ -260,17 +256,6 @@ android {
         targetCompatibility JavaLanguageVersion.of(cordovaConfig.JAVA_TARGET_COMPATIBILITY)
     }
 
-    if (cordovaConfig.IS_GRADLE_PLUGIN_KOTLIN_ENABLED) {
-        // If KOTLIN_JVM_TARGET is null, fallback to JAVA_TARGET_COMPATIBILITY,
-        // as they generally should be equal
-        cordovaConfig.KOTLIN_JVM_TARGET = cordovaConfig.KOTLIN_JVM_TARGET ?:
-                cordovaConfig.JAVA_TARGET_COMPATIBILITY
-
-        kotlinOptions {
-            jvmTarget = JavaLanguageVersion.of(cordovaConfig.KOTLIN_JVM_TARGET)
-        }
-    }
-
     if (cdvReleaseSigningPropertiesFile) {
         signingConfigs {
             release {
@@ -292,9 +277,17 @@ android {
     if (cdvDebugSigningPropertiesFile) {
         addSigningProps(cdvDebugSigningPropertiesFile, signingConfigs.debug)
     }
+}
 
-    sourceSets {
-        main.java.srcDirs += 'src/main/kotlin'
+// Built-in Kotlin follows Java targetCompatibility unless explicitly overridden.
+if (privateHelpers.builtInKotlin || cordovaConfig.IS_GRADLE_PLUGIN_KOTLIN_ENABLED) {
+    def target = cordovaConfig.KOTLIN_JVM_TARGET ?: cordovaConfig.JAVA_TARGET_COMPATIBILITY
+    if (!privateHelpers.builtInKotlin && !cdvHelpers.isVersionGreaterThanEqual(cordovaConfig.KOTLIN_VERSION, '2.0.0')) {
+        android.kotlinOptions {
+            jvmTarget = target.toString()
+        }
+    } else if (!privateHelpers.builtInKotlin || cordovaConfig.KOTLIN_JVM_TARGET) {
+        kotlin.compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(target.toString()))
     }
 }
 
@@ -310,7 +303,7 @@ dependencies {
     implementation "androidx.appcompat:appcompat:${cordovaConfig.ANDROIDX_APP_COMPAT_VERSION}"
     implementation "androidx.core:core-splashscreen:${cordovaConfig.ANDROIDX_CORE_SPLASHSCREEN_VERSION}"
 
-    if (cordovaConfig.IS_GRADLE_PLUGIN_KOTLIN_ENABLED) {
+    if (!privateHelpers.builtInKotlin && cordovaConfig.IS_GRADLE_PLUGIN_KOTLIN_ENABLED) {
         implementation "org.jetbrains.kotlin:kotlin-stdlib:${cordovaConfig.KOTLIN_VERSION}"
     }
 

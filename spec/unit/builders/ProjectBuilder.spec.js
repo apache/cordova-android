@@ -78,6 +78,15 @@ describe('ProjectBuilder', () => {
             expect(fs.readFileSync(file, 'utf8')).toBe(custom);
         });
 
+        it('preserves criteria supplied while detecting the JDK', async () => {
+            checkJava.and.callFake(async () => {
+                fs.writeFileSync(file, 'toolchainVersion=21\n');
+                return { major: 17 };
+            });
+            await builder.configureDaemonJvm();
+            expect(fs.readFileSync(file, 'utf8')).toBe('toolchainVersion=21\n');
+        });
+
         it('defers to an explicit Gradle Java home', async () => {
             await builder.configureDaemonJvm();
             fs.writeFileSync(path.join(builder.root, 'gradle.properties'), 'org.gradle.java.home=/jdk');
@@ -188,32 +197,33 @@ describe('ProjectBuilder', () => {
 
     describe('build', () => {
         beforeEach(() => {
-            spyOn(builder, 'getArgs');
+            spyOn(builder, 'getArgs').and.returnValue([]);
+            execaSpy.and.resolveTo();
         });
 
-        it('should set build type to debug', () => {
+        it('should set build type to debug', async () => {
             const opts = { buildType: 'debug' };
-            builder.build(opts);
+            await builder.build(opts);
             expect(builder.getArgs).toHaveBeenCalledWith('debug', opts);
         });
 
-        it('should set build type to release', () => {
+        it('should set build type to release', async () => {
             const opts = { buildType: 'release' };
-            builder.build(opts);
+            await builder.build(opts);
             expect(builder.getArgs).toHaveBeenCalledWith('release', opts);
         });
 
-        it('should default build type to release', () => {
+        it('should default build type to release', async () => {
             const opts = {};
-            builder.build(opts);
+            await builder.build(opts);
             expect(builder.getArgs).toHaveBeenCalledWith('release', opts);
         });
 
-        it('should spawn gradle with correct args', () => {
+        it('should spawn gradle with correct args', async () => {
             const testArgs = ['test', 'args', '-c'];
             builder.getArgs.and.returnValue(testArgs);
 
-            builder.build({});
+            await builder.build({});
 
             let gradle = path.join(rootDir, 'tools', 'gradlew');
             if (isWindows()) {
@@ -226,7 +236,6 @@ describe('ProjectBuilder', () => {
         it('should reject if the spawn fails', () => {
             const errorMessage = 'Test error';
             execaSpy.and.rejectWith(new Error(errorMessage));
-            builder.getArgs.and.returnValue([]);
 
             return builder.build({}).then(
                 () => fail('Unexpectedly resolved'),
@@ -243,7 +252,6 @@ describe('ProjectBuilder', () => {
             ProjectBuilder.__set__('check_reqs', checkReqsSpy);
             checkReqsSpy.check_android_target.and.resolveTo();
             execaSpy.and.rejectWith(testError);
-            builder.getArgs.and.returnValue([]);
 
             return builder.build({}).then(
                 () => fail('Unexpectedly resolved'),

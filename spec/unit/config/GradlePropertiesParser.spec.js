@@ -21,21 +21,26 @@ const rewire = require('rewire');
 const GradlePropertiesParser = rewire('../../../lib/config/GradlePropertiesParser');
 
 describe('Gradle Builder', () => {
-    it('defaults to the legacy plugin APIs while respecting explicit AGP settings', () => {
+    it('uses AGP defaults and preserves explicit plugin compatibility settings', () => {
         const parser = new GradlePropertiesParser('/root');
         const properties = new Map();
         spyOn(parser, '_initializeEditor').and.callFake(() => { parser.gradleFile = properties; });
         spyOn(parser, '_save');
 
+        const overrides = {
+            'android.enableJetifier': 'true',
+            'android.newDsl': 'false',
+            'android.builtInKotlin': 'false'
+        };
         parser.configure({});
-        expect(properties.get('android.newDsl')).toBe('false');
-        expect(properties.get('android.builtInKotlin')).toBe('false');
-
-        properties.set('android.newDsl', 'true');
-        properties.set('android.builtInKotlin', 'true');
+        for (const [key, value] of Object.entries(overrides)) {
+            expect(properties.has(key)).toBeFalse();
+            properties.set(key, value);
+        }
         parser.configure({});
-        expect(properties.get('android.newDsl')).toBe('true');
-        expect(properties.get('android.builtInKotlin')).toBe('true');
+        for (const [key, value] of Object.entries(overrides)) {
+            expect(properties.get(key)).toBe(value);
+        }
     });
 
     describe('_initializeEditor method', () => {
