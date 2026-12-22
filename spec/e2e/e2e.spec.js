@@ -72,4 +72,35 @@ describe('E2E', function () {
 
         await expectAsync(api.addPlugin(pluginInfo)).toBeResolved();
     });
+
+    it('builds Kotlin plugin sources with the legacy preference and the public variant API', async () => {
+        const rootConfigXml = path.join(tmpDir, 'config.xml');
+        const www = path.join(tmpDir, 'www');
+        fs.mkdirSync(www);
+        fs.writeFileSync(rootConfigXml, `<widget id="io.cordova.testapp" version="1.0.0">
+            <name>TestApp</name>
+            <preference name="GradlePluginKotlinEnabled" value="true" />
+            <preference name="AndroidKotlinJVMTarget" value="11" />
+        </widget>`);
+        api = new Api('android', projectPath, new EventEmitter());
+        await api.prepare({ root: tmpDir, locations: { rootConfigXml, www } });
+
+        const app = path.join(projectPath, 'app');
+        const main = path.join(app, 'src', 'main');
+        fs.mkdirSync(path.join(main, 'kotlin'), { recursive: true });
+        fs.writeFileSync(path.join(main, 'kotlin', 'TestPlugin.kt'),
+            'class TestPlugin : org.apache.cordova.CordovaPlugin()');
+        // A Java reference makes the build fail if Kotlin sources are silently skipped.
+        fs.writeFileSync(path.join(main, 'java', 'PluginConsumer.java'),
+            'class PluginConsumer { TestPlugin plugin; }');
+        fs.writeFileSync(path.join(app, 'build-extras.gradle'), `
+            androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+                assert variant.name
+            }
+            assert !plugins.hasPlugin('org.jetbrains.kotlin.android')
+        `);
+
+        const results = await api.build({ argv: [] });
+        expect(results.some(result => result.type === 'apk')).toBeTrue();
+    }, 300000);
 });

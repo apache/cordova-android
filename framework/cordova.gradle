@@ -225,6 +225,9 @@ ext {
 
     // These helpers are shared, but are not guaranteed to be stable / unchanged.
     privateHelpers = {}
+    // AGP 8 requires the external Kotlin plugin. AGP 9 allows an explicit opt-out.
+    privateHelpers.builtInKotlin = new Version(cordovaConfig.AGP_VERSION).isAtLeast('9.0.0') &&
+        project.findProperty('android.builtInKotlin') != 'false'
     privateHelpers.getProjectTarget = { doGetProjectTarget() }
     privateHelpers.applyCordovaConfigCustomization = { doApplyCordovaConfigCustomization() }
     privateHelpers.extractIntFromManifest = { name -> doExtractIntFromManifest(name) }

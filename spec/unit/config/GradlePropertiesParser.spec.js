@@ -21,6 +21,28 @@ const rewire = require('rewire');
 const GradlePropertiesParser = rewire('../../../lib/config/GradlePropertiesParser');
 
 describe('Gradle Builder', () => {
+    it('uses AGP defaults and preserves explicit plugin compatibility settings', () => {
+        const parser = new GradlePropertiesParser('/root');
+        const properties = new Map();
+        spyOn(parser, '_initializeEditor').and.callFake(() => { parser.gradleFile = properties; });
+        spyOn(parser, '_save');
+
+        const overrides = {
+            'android.enableJetifier': 'true',
+            'android.newDsl': 'false',
+            'android.builtInKotlin': 'false'
+        };
+        parser.configure({});
+        for (const [key, value] of Object.entries(overrides)) {
+            expect(properties.has(key)).toBeFalse();
+            properties.set(key, value);
+        }
+        parser.configure({});
+        for (const [key, value] of Object.entries(overrides)) {
+            expect(properties.get(key)).toBe(value);
+        }
+    });
+
     describe('_initializeEditor method', () => {
         let parser;
         let writeFileSyncSpy;

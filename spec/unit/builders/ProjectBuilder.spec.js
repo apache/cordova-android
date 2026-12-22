@@ -47,6 +47,54 @@ describe('ProjectBuilder', () => {
         });
     });
 
+    describe('configureDaemonJvm', () => {
+        let file;
+        let checkJava;
+
+        beforeEach(() => {
+            const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'cordova-jvm-'));
+            builder = new ProjectBuilder(root);
+            fs.mkdirSync(path.join(root, 'gradle'));
+            file = path.join(root, 'gradle', 'gradle-daemon-jvm.properties');
+            checkJava = jasmine.createSpy().and.resolveTo({ major: 17 });
+            ProjectBuilder.__set__('check_reqs', { check_java: checkJava });
+            ProjectBuilder.__set__('process', { env: { GRADLE_USER_HOME: root } });
+        });
+
+        afterEach(() => fs.rmSync(builder.root, { recursive: true, force: true }));
+
+        it('tracks changes to the selected JDK major version', async () => {
+            await builder.configureDaemonJvm();
+            expect(fs.readFileSync(file, 'utf8')).toContain('toolchainVersion=17');
+            checkJava.and.resolveTo({ major: 21 });
+            await builder.configureDaemonJvm();
+            expect(fs.readFileSync(file, 'utf8')).toContain('toolchainVersion=21');
+        });
+
+        it('preserves custom criteria', async () => {
+            const custom = 'toolchainVersion=21\ntoolchainVendor=ADOPTIUM\n';
+            fs.writeFileSync(file, custom);
+            await builder.configureDaemonJvm();
+            expect(fs.readFileSync(file, 'utf8')).toBe(custom);
+        });
+
+        it('preserves criteria supplied while detecting the JDK', async () => {
+            checkJava.and.callFake(async () => {
+                fs.writeFileSync(file, 'toolchainVersion=21\n');
+                return { major: 17 };
+            });
+            await builder.configureDaemonJvm();
+            expect(fs.readFileSync(file, 'utf8')).toBe('toolchainVersion=21\n');
+        });
+
+        it('defers to an explicit Gradle Java home', async () => {
+            await builder.configureDaemonJvm();
+            fs.writeFileSync(path.join(builder.root, 'gradle.properties'), 'org.gradle.java.home=/jdk');
+            await builder.configureDaemonJvm();
+            expect(fs.existsSync(file)).toBeFalse();
+        });
+    });
+
     describe('getArgs', () => {
         beforeEach(() => {
             spyOn(fs, 'existsSync').and.returnValue(true);
@@ -149,32 +197,33 @@ describe('ProjectBuilder', () => {
 
     describe('build', () => {
         beforeEach(() => {
-            spyOn(builder, 'getArgs');
+            spyOn(builder, 'getArgs').and.returnValue([]);
+            execaSpy.and.resolveTo();
         });
 
-        it('should set build type to debug', () => {
+        it('should set build type to debug', async () => {
             const opts = { buildType: 'debug' };
-            builder.build(opts);
+            await builder.build(opts);
             expect(builder.getArgs).toHaveBeenCalledWith('debug', opts);
         });
 
-        it('should set build type to release', () => {
+        it('should set build type to release', async () => {
             const opts = { buildType: 'release' };
-            builder.build(opts);
+            await builder.build(opts);
             expect(builder.getArgs).toHaveBeenCalledWith('release', opts);
         });
 
-        it('should default build type to release', () => {
+        it('should default build type to release', async () => {
             const opts = {};
-            builder.build(opts);
+            await builder.build(opts);
             expect(builder.getArgs).toHaveBeenCalledWith('release', opts);
         });
 
-        it('should spawn gradle with correct args', () => {
+        it('should spawn gradle with correct args', async () => {
             const testArgs = ['test', 'args', '-c'];
             builder.getArgs.and.returnValue(testArgs);
 
-            builder.build({});
+            await builder.build({});
 
             let gradle = path.join(rootDir, 'tools', 'gradlew');
             if (isWindows()) {
@@ -187,7 +236,6 @@ describe('ProjectBuilder', () => {
         it('should reject if the spawn fails', () => {
             const errorMessage = 'Test error';
             execaSpy.and.rejectWith(new Error(errorMessage));
-            builder.getArgs.and.returnValue([]);
 
             return builder.build({}).then(
                 () => fail('Unexpectedly resolved'),
@@ -204,7 +252,6 @@ describe('ProjectBuilder', () => {
             ProjectBuilder.__set__('check_reqs', checkReqsSpy);
             checkReqsSpy.check_android_target.and.resolveTo();
             execaSpy.and.rejectWith(testError);
-            builder.getArgs.and.returnValue([]);
 
             return builder.build({}).then(
                 () => fail('Unexpectedly resolved'),
