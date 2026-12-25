@@ -135,6 +135,14 @@ public class SystemWebChromeClient extends WebChromeClient {
     @Override
     public boolean onJsPrompt(WebView view, String origin, String message, String defaultValue, final JsPromptResult result) {
         // Unlike the @JavascriptInterface bridge, this method is always called on the UI thread.
+        // Older WebViews can run cordova.js before the first navigation reset.
+        // Only defer callers that understand this reply. Never retain a prompt
+        // or a secret across documents. The retry goes through the usual origin check.
+        if (!parentEngine.firstPageStarted && "waitForPageStart".equals(message)
+                && defaultValue != null && defaultValue.startsWith("gap_init:")) {
+            result.confirm("pending");
+            return true;
+        }
         String handledRet = parentEngine.bridge.promptOnJsPrompt(origin, message, defaultValue);
         if (handledRet != null) {
             result.confirm(handledRet);
