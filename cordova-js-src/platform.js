@@ -69,6 +69,14 @@ module.exports = {
         // The resume event is not "sticky", but it is possible that the event
         // will contain the result of a plugin call. We need to ensure that the
         // plugin result is delivered even after the event is fired (CB-10498)
+        // Cache at dispatch time. Listeners added while the event is queued
+        // will already receive it through the normal resume channel.
+        document.addEventListener('resume', function (event) {
+            if (event.pendingResult) {
+                lastResumeEvent = event;
+            }
+        });
+
         var cordovaAddEventListener = document.addEventListener;
 
         document.addEventListener = function (evt, handler, capture) {
@@ -114,10 +122,6 @@ function onMessageFromNative (msg) {
                 }
                 msg.pendingResult.result = res;
             }
-
-            // Save the plugin result so that it can be delivered to the js
-            // even if they miss the initial firing of the event
-            lastResumeEvent = msg;
         }
         cordova.fireDocumentEvent(action, msg);
         break;
