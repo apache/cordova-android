@@ -56,7 +56,17 @@ public class MessageChannelMultipageTest {
 
     @Test
     public void testThatCachedCallbackIdIsValid() throws Throwable {
+        checkMessageChannel(false);
+    }
+
+    @Test
+    public void lateFirstPageStartKeepsMessageChannelWorkingAcrossReload() throws Throwable {
+        checkMessageChannel(true);
+    }
+
+    private void checkMessageChannel(boolean delayFirstPageStart) throws Throwable {
         Intent intent = new Intent();
+        intent.putExtra("delayFirstPageStart", delayFirstPageStart);
         intent.putExtra("startUrl", START_URL);
         TestActivity activity = activityRule.launchActivity(intent);
         awaitPageFinished(activity, START_URL);

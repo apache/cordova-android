@@ -63,6 +63,8 @@ public class SystemWebViewEngine implements CordovaWebViewEngine {
     protected final SystemCookieManager cookieManager;
     protected CordovaPreferences preferences;
     protected CordovaBridge bridge;
+    // Shared by both clients on the UI thread, even if a client is replaced.
+    boolean firstPageStarted;
     protected CordovaWebViewEngine.Client client;
     protected CordovaWebView parentWebView;
     protected CordovaInterface cordova;

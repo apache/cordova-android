@@ -19,10 +19,14 @@
 
 package org.apache.cordova.unittests;
 
+import android.graphics.Bitmap;
 import android.os.Bundle;
+import android.webkit.WebView;
 
 import org.apache.cordova.CordovaActivity;
 import org.apache.cordova.CordovaWebView;
+import org.apache.cordova.engine.SystemWebViewClient;
+import org.apache.cordova.engine.SystemWebViewEngine;
 
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RunnableFuture;
@@ -53,6 +57,30 @@ public class TestActivity extends CordovaActivity {
         }
 
         // Set by <content src="index.html" /> in config.xml
+        if (extras != null && extras.getBoolean("delayFirstPageStart", false)) {
+            init();
+            // Reproduce older WebViews running cordova.js before onPageStarted.
+            WebView view = (WebView) appView.getView();
+            view.setWebViewClient(new SystemWebViewClient((SystemWebViewEngine) appView.getEngine()) {
+                private boolean delayed = true;
+
+                @Override
+                public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                    if (!delayed) {
+                        super.onPageStarted(view, url, favicon);
+                    }
+                }
+
+                @Override
+                public void onPageFinished(WebView view, String url) {
+                    if (delayed) {
+                        delayed = false;
+                        super.onPageStarted(view, url, null);
+                    }
+                    super.onPageFinished(view, url);
+                }
+            });
+        }
         loadUrl(launchUrl);
     }
 

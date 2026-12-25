@@ -56,6 +56,7 @@ var jsToNativeBridgeMode; // Set lazily.
 var nativeToJsBridgeMode = nativeToJsModes.EVAL_BRIDGE;
 var pollEnabled = false;
 var bridgeSecret = -1;
+var pageStartRetries = 0;
 
 var messagesFromNative = [];
 var isProcessing = false;
@@ -64,10 +65,13 @@ var nextTick = resolvedPromise ? function (fn) { resolvedPromise.then(fn); } : f
 
 function androidExec (success, fail, service, action, args) {
     if (bridgeSecret < 0) {
-        // If we ever catch this firing, we'll need to queue up exec()s
-        // and fire them once we get a secret. For now, I don't think
-        // it's possible for exec() to be called since plugins are parsed but
-        // not run until until after onNativeReady.
+        // A button listener can be registered before deviceready.
+        if (pageStartRetries) {
+            channel.onNativeReady.subscribe(function () {
+                androidExec(success, fail, service, action, args);
+            });
+            return;
+        }
         throw new Error('exec() called without bridgeSecret');
     }
     // Set default bridge modes if they have not already been set.
@@ -107,7 +111,20 @@ function androidExec (success, fail, service, action, args) {
 }
 
 androidExec.init = function () {
-    bridgeSecret = +prompt('', 'gap_init:' + nativeToJsBridgeMode);
+    var reply = prompt('waitForPageStart', 'gap_init:' + nativeToJsBridgeMode);
+    if (reply === 'pending') {
+        // Yield to WebView so it can deliver onPageStarted. Only a fresh
+        // handshake in this document can enable the bridge.
+        // Bound retries if a custom client never forwards onPageStarted.
+        if (pageStartRetries === 10) {
+            pageStartRetries = 0;
+            throw new Error('Timed out waiting for the first onPageStarted');
+        }
+        setTimeout(androidExec.init, 10 * Math.pow(2, pageStartRetries++));
+        return;
+    }
+    pageStartRetries = 0;
+    bridgeSecret = +reply;
     channel.onNativeReady.fire();
 };
 

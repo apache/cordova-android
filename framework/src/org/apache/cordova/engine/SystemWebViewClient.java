@@ -209,6 +209,7 @@ public class SystemWebViewClient extends WebViewClient {
         // Flush stale messages & reset plugins.
         parentEngine.bridge.reset();
         parentEngine.client.onPageStarted(url);
+        parentEngine.firstPageStarted = true;
     }
 
     /**
