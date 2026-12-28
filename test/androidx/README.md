@@ -26,7 +26,7 @@ interested in further developing `cordova-android` to validate their changes.
 
 ## Requirements
 
-The requirements in the [top-level README](../README.md) still apply. In
+The requirements in the [top-level README](../../README.md) still apply. In
 addition, ensure you have installed Gradle, and that it is (at the time of this
 writing) at least version 3.3 or newer.
 
