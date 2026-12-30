@@ -155,13 +155,13 @@ public class SplashScreenPlugin extends CordovaPlugin {
                                 public void onAnimationEnd(Animator animation) {
                                     super.onAnimationEnd(animation);
                                     splashScreenViewProvider.remove();
-                                    webView.getPluginManager().postMessage("updateSystemBars", null);
+                                    webView.getPluginManager().postMessage(SystemBarPlugin.MESSAGE_UPDATE_SYSTEM_BARS, null);
                                 }
                             }).start();
                 }
             });
         } else {
-            webView.getPluginManager().postMessage("updateSystemBars", null);
+            webView.getPluginManager().postMessage(SystemBarPlugin.MESSAGE_UPDATE_SYSTEM_BARS, null);
         }
     }
 

@@ -105,7 +105,7 @@ public class CordovaActivity extends AppCompatActivity {
 
     private SplashScreen splashScreen;
 
-    private boolean canEdgeToEdge = false;
+    private boolean androidEdgeToEdgePreference = false;
     private boolean isFullScreen = false;
 
     /**
@@ -121,7 +121,7 @@ public class CordovaActivity extends AppCompatActivity {
         // need to activate preferences before super.onCreate to avoid "requestFeature() must be called before adding content" exception
         loadConfig();
 
-        canEdgeToEdge = preferences.getBoolean("AndroidEdgeToEdge", false);
+        androidEdgeToEdgePreference = preferences.getBoolean("AndroidEdgeToEdge", false);
 
         String logLevel = preferences.getString("loglevel", "ERROR");
         LOG.setLogLevel(logLevel);
@@ -213,17 +213,7 @@ public class CordovaActivity extends AppCompatActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
 
-        // Create StatusBar view that will overlay the top inset
-        View statusBarView = new View(this);
-        statusBarView.setTag("statusBarView");
-        // Start with a height of 0. The inset listener below sizes the view to the status bar height, but if the window
-        // insets never reach the root layout (observed on Android 8.0 where the decor consumes them), the view would
-        // otherwise keep FrameLayout's default MATCH_PARENT params and cover the whole WebView.
-        statusBarView.setLayoutParams(new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                0,
-                Gravity.TOP
-        ));
+        View statusBarBackgroundView = createStatusBarBackgroundView();
 
         // Handle Window Insets
         ViewCompat.setOnApplyWindowInsetsListener(rootLayout, (v, insets) -> {
@@ -231,16 +221,17 @@ public class CordovaActivity extends AppCompatActivity {
                     WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
             );
 
-            boolean isStatusBarVisible = statusBarView.getVisibility() != View.GONE
+            boolean isStatusBarVisible = statusBarBackgroundView.getVisibility() != View.GONE
                     && insets.isVisible(WindowInsetsCompat.Type.statusBars());
-            int top = isStatusBarVisible && !canEdgeToEdge && !isFullScreen ? bars.top : 0;
-            int left = !canEdgeToEdge && !isFullScreen ? bars.left : 0;
-            int right = !canEdgeToEdge && !isFullScreen ? bars.right : 0;
+            int top = isStatusBarVisible && !androidEdgeToEdgePreference && !isFullScreen ? bars.top : 0;
+            int left = !androidEdgeToEdgePreference && !isFullScreen ? bars.left : 0;
+            int right = !androidEdgeToEdgePreference && !isFullScreen ? bars.right : 0;
 
             Insets imeInsets = insets.getInsets(WindowInsetsCompat.Type.ime());
             // When in fullscreen mode, we ignore bottom system insets (like the navigation bar)
             // to allow the WebView to span the entire screen and avoid being pushed up.
-            int bottom = isFullScreen ? 0 : canEdgeToEdge ? imeInsets.bottom : Math.max(bars.bottom, imeInsets.bottom);
+            int bottom = isFullScreen ? 0
+                    : androidEdgeToEdgePreference ? imeInsets.bottom : Math.max(bars.bottom, imeInsets.bottom);
 
             FrameLayout.LayoutParams webViewParams = (FrameLayout.LayoutParams) webView.getLayoutParams();
             // Only update layout margins if the values have actually changed.
@@ -251,12 +242,12 @@ public class CordovaActivity extends AppCompatActivity {
                 webView.setLayoutParams(webViewParams);
             }
 
-            FrameLayout.LayoutParams statusBarParams = new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams statusBarBackgroundViewParams = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     top,
                     Gravity.TOP
             );
-            statusBarView.setLayoutParams(statusBarParams);
+            statusBarBackgroundView.setLayoutParams(statusBarBackgroundViewParams);
 
             // Subtract the margins already applied to the WebView from every inset type before dispatch.
             // This prevents CSS env(safe-area-inset-*) from reporting space excluded by those margins.
@@ -266,7 +257,7 @@ public class CordovaActivity extends AppCompatActivity {
         });
 
         rootLayout.addView(webView);
-        rootLayout.addView(statusBarView);
+        rootLayout.addView(statusBarBackgroundView);
 
         setContentView(rootLayout);
         rootLayout.post(() -> ViewCompat.requestApplyInsets(rootLayout));
@@ -274,8 +265,25 @@ public class CordovaActivity extends AppCompatActivity {
     }
 
     /**
+     * Creates the background view for the top inset. The listener in {@link #createViews()}
+     * sets its height when the root layout receives window insets.
+     */
+    private View createStatusBarBackgroundView() {
+        View statusBarBackgroundView = new View(this);
+        statusBarBackgroundView.setTag(SystemBarPlugin.STATUS_BAR_BACKGROUND_VIEW_TAG);
+        // Start at zero height so the view cannot cover the WebView if the decor
+        // consumes the insets before they reach the root layout (observed on Android 8.0).
+        statusBarBackgroundView.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                Gravity.TOP
+        ));
+        return statusBarBackgroundView;
+    }
+
+    /**
      * Construct the default web view object.
-     * <p/>
+     * <p>
      * Override this to customize the WebView that is used.
      */
     protected CordovaWebView makeWebView() {
