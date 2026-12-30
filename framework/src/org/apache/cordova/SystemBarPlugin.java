@@ -210,7 +210,7 @@ public class SystemBarPlugin extends CordovaPlugin {
             return;
         }
 
-        updateStatusBarBackgroundAndIconContrast();
+        updateStatusBar();
     }
 
     /**
@@ -219,7 +219,7 @@ public class SystemBarPlugin extends CordovaPlugin {
      */
     private void updateSystemBars() {
         updateContentViewBackground();
-        updateStatusBarBackgroundAndIconContrast();
+        updateStatusBar();
         updateNavigationBar();
     }
 
@@ -230,39 +230,55 @@ public class SystemBarPlugin extends CordovaPlugin {
         }
     }
 
-    private void updateStatusBarBackgroundAndIconContrast() {
-        int backgroundColor = getStatusBarBackgroundColor();
+    /**
+     * Updates Cordova's status bar background view, if present, and
+     * adjusts the Android status bar icon contrast based on the
+     * background color.
+     */
+    private void updateStatusBar() {
+        int statusBarBackgroundColor = getStatusBarBackgroundColor();
         View statusBarBackgroundView = getStatusBarBackgroundView();
         if (statusBarBackgroundView != null) {
-            statusBarBackgroundView.setBackgroundColor(backgroundColor);
+            statusBarBackgroundView.setBackgroundColor(statusBarBackgroundColor);
         }
 
-        // Icon contrast still matters when the status bar background view has zero height.
-        getInsetsController().setAppearanceLightStatusBars(isLightBackground(backgroundColor));
+        // Choose light or dark status bar icons based on the background color.
+        // This applies also when Cordova's background view is missing or has zero height.
+        getInsetsController().setAppearanceLightStatusBars(
+            isLightBackground(statusBarBackgroundColor)
+        );
     }
 
     /**
-     * Requests navigation bar contrast and a background color. With edge-to-edge
-     * enforced on Android 15+ (target SDK 35+), gesture navigation ignores
-     * {@link Window#setNavigationBarColor(int)}. The transparent bar shows the
-     * content beneath the gesture handle. In three-button mode, Android may
-     * apply a contrast scrim.
+     * Requests the app background color for the Android navigation bar and
+     * adjusts the navigation icon contrast accordingly.
      * <p>
-     * {@link CordovaActivity} uses system bar insets to position the WebView in either mode.
+     * On API 25 and lower, the navigation bar background is set to black
+     * because Android supports dark navigation icons only from API 26 onward.
+     * <p>
+     * With edge-to-edge enforced on Android 15+ (target SDK 35+),
+     * gesture navigation ignores {@link Window#setNavigationBarColor(int)}.
+     * In three-button mode, Android may apply a contrast scrim.
      */
     @SuppressWarnings("deprecation")
     private void updateNavigationBar() {
         Window window = cordova.getActivity().getWindow();
+
+        // Before API 26, navigation icons are always light and cannot be changed.
+        // Use a black background to ensure sufficient contrast.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            // Before API 26, navigation buttons are always light and need a dark background.
             window.setNavigationBarColor(Color.BLACK);
             return;
         }
 
-        int backgroundColor = getAppBackgroundColor();
+        int appBackgroundColor = getAppBackgroundColor();
+        window.setNavigationBarColor(appBackgroundColor);
+
+        // Choose light or dark navigation icons based on the background color.
         // Android's "light" appearance requests dark icons on a light background.
-        getInsetsController().setAppearanceLightNavigationBars(isLightBackground(backgroundColor));
-        window.setNavigationBarColor(backgroundColor);
+        getInsetsController().setAppearanceLightNavigationBars(
+            isLightBackground(appBackgroundColor)
+        );
     }
 
     private WindowInsetsControllerCompat getInsetsController() {
