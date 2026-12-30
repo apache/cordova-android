@@ -256,10 +256,20 @@ public class SystemBarPlugin extends CordovaPlugin {
      * On API 25 and lower, the navigation bar background is set to black
      * because Android supports dark navigation icons only from API 26 onward.
      * <p>
-     * With edge-to-edge enforced on Android 15+ (target SDK 35+),
-     * gesture navigation ignores {@link Window#setNavigationBarColor(int)}.
-     * In three-button mode, Android may apply a contrast scrim.
+     * With edge-to-edge enforced on Android 15+ (target SDK 35+), the
+     * navigation bar background depends on the navigation mode.
+     * <ul>
+     *   <li>With gesture navigation, the navigation bar is the area around
+     *       the gesture handle at the bottom of the screen. Android ignores
+     *       {@link Window#setNavigationBarColor(int)} and draws the handle
+     *       over a transparent background, so the app content shows through.</li>
+     *   <li>Three-button navigation uses contrast protection by default.
+     *       Android draws a scrim with 80% opacity in the requested background
+     *       color unless that color is fully transparent.</li>
+     * </ul>
      */
+    // Keep setNavigationBarColor() despite its deprecation in API 35 because
+    // it still affects three-button navigation and sets the bar color on older Android versions.
     @SuppressWarnings("deprecation")
     private void updateNavigationBar() {
         Window window = cordova.getActivity().getWindow();
